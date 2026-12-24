@@ -1,0 +1,12 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#FF0F3D3E" },
+    { "name": "primary", "value": "#FF0F766E" },
+    { "name": "primary_dark", "value": "#FF0F3D3E" },
+    { "name": "danger", "value": "#FFEF4444" },
+    { "name": "success", "value": "#FF10B981" },
+    { "name": "surface", "value": "#FFF5F7F6" },
+    { "name": "text_primary", "value": "#FF1F2937" },
+    { "name": "text_secondary", "value": "#FF6B7280" }
+  ]
+}

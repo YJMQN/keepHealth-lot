@@ -1,0 +1,24 @@
+name: keep_health_iot
+description: 康伴·养老助手物联网终端模块（语音指令解析、一键触达、鸿蒙/Flutter 远端联动）
+version: 2.1.0
+publish_to: none
+
+environment:
+  sdk: '>=2.17.0 <3.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.0.5
+  http: ^0.13.5
+  web_socket_channel: ^2.2.0
+  url_launcher: ^6.0.20
+  flutter_tts: ^3.8.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true

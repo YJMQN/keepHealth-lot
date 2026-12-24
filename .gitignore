@@ -1,0 +1,17 @@
+# Dart / Flutter
+iot-dart/.dart_tool/
+iot-dart/build/
+iot-dart/.packages
+iot-dart/pubspec.lock
+
+# HarmonyOS
+harmonyos/.hvigor/
+harmonyos/node_modules/
+harmonyos/entry/build/
+harmonyos/entry/.preview/
+harmonyos/**/oh_modules/
+*.hap
+*.app
+
+# OS
+.DS_Store

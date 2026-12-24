@@ -1,0 +1,15 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "康伴·养老助手手表/手环端" },
+    { "name": "EntryAbility_desc", "value": "康伴智慧养老终端" },
+    { "name": "EntryAbility_label", "value": "康伴" },
+    { "name": "permission_microphone", "value": "用于接收长辈语音指令（小康小康）" },
+    { "name": "permission_vibrate", "value": "用于紧急呼救与跌倒告警震动提醒" },
+    { "name": "permission_background", "value": "用于后台持续进行跌倒监测与SOS响应" },
+    { "name": "permission_location", "value": "用于长辈外出安全圈定位守护" },
+    { "name": "app_name", "value": "康伴守护" },
+    { "name": "sos_button", "value": "一键呼救" },
+    { "name": "checkin_button", "value": "报平安" },
+    { "name": "voice_button", "value": "语音指令" }
+  ]
+}

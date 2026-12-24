@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "ignore": ["**/build/**", "**/node_modules/**"],
+  "rules": {
+    "no-any": "error",
+    "no-duplicate-imports": "error",
+    "no-unused-variables": "warn"
+  }
+}

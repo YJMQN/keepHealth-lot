@@ -1,0 +1,33 @@
+name: IoT + HarmonyOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  arkts-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check ArkTS configs and server protocol alignment
+        run: node tools/check_arkts.mjs
+
+  dart-module:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.0.0'
+          channel: 'stable'
+      - name: Analyze and test IoT Dart module
+        working-directory: iot-dart
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
