@@ -4,7 +4,7 @@
 |---|---|---|
 | [keepHealth](https://github.com/YJMQN/keepHealth) | 手机端（长辈 / 子女 / 医生 / 本地终端演示） | Flutter / Dart |
 | **keepHealth-lot**（本仓） | 物联网端（家庭智慧终端 Dart 模块 + 华为手表/手环 ArkTS 应用） | Dart + ArkTS |
-| [keepHealth-server](https://github.com/YJMQN/keepHealth-server) | 远端后端（设备、指令、遥测、告警、推送网桥） | Go 1.21 |
+| [keepHealth-server](https://github.com/YJMQN/keepHealth-server) | 远端后端（设备、指令、遥测、告警、推送网桥） | Go 1.21 + PostgreSQL 16 |
 
 ## 意图枚举（三端一致）
 
