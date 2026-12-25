@@ -11,10 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout keepHealth-server for cross-repo protocol checks
+        uses: actions/checkout@v4
+        with:
+          repository: YJMQN/keepHealth-server
+          path: .ci-deps/keepHealth-server
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Check ArkTS configs and server protocol alignment
+        env:
+          KEEPHEALTH_SERVER_DIR: ${{ github.workspace }}/.ci-deps/keepHealth-server
         run: node tools/check_arkts.mjs
 
   dart-module:

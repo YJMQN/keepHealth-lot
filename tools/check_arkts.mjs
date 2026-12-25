@@ -113,10 +113,16 @@ for (const p of routerTargets) {
 }
 
 // 3. 三仓意图集合一致性（Go server / Dart iot-dart / ArkTS）
-const serverModel = path.join(root, '../keepHealth-server/internal/model/model.go');
+// 单仓检出时允许通过 KEEPHEALTH_SERVER_DIR 指定服务端源码目录；两者都缺失则跳过跨仓比对。
+const siblingModel = path.join(root, '../keepHealth-server/internal/model/model.go');
+const envModel = process.env.KEEPHEALTH_SERVER_DIR
+  ? path.join(path.resolve(process.env.KEEPHEALTH_SERVER_DIR), 'internal/model/model.go')
+  : '';
+const serverModel = fs.existsSync(siblingModel) ? siblingModel
+  : (envModel && fs.existsSync(envModel) ? envModel : '');
 const dartModel = path.join(root, 'iot-dart/lib/models/iot.dart');
 const constants = path.join(etsRoot, 'common/Constants.ets');
-if (fs.existsSync(serverModel) && fs.existsSync(constants)) {
+if (serverModel && fs.existsSync(constants)) {
   const go = fs.readFileSync(serverModel, 'utf8');
   const ets = fs.readFileSync(constants, 'utf8');
   const goIntents = [...go.matchAll(/Intent\w+\s*=\s*"([^"]+)"/g)].map(m => m[1]);
@@ -129,6 +135,8 @@ if (fs.existsSync(serverModel) && fs.existsSync(constants)) {
       if (!dart.includes(`'${key}'`)) fail(`intent '${key}' present in keepHealth-server but missing in iot-dart`);
     }
   }
+} else {
+  console.log('[check_arkts] SKIP cross-repo intent check: keepHealth-server source not found');
 }
 
 // 4. 协议字段、认证头与关键服务存在性校验
@@ -136,7 +144,7 @@ const protocol = fs.readFileSync(path.join(etsRoot, 'model/Protocol.ets'), 'utf8
 const client = fs.readFileSync(path.join(etsRoot, 'service/IotClientService.ets'), 'utf8');
 for (const field of ['idempotencyKey', 'severity']) {
   if (!protocol.includes(field)) fail(`Protocol.ets missing '${field}'`);
-  if (!fs.existsSync(serverModel) || !fs.readFileSync(serverModel, 'utf8').includes(field)) {
+  if (serverModel && !fs.readFileSync(serverModel, 'utf8').includes(field)) {
     fail(`keepHealth-server model missing '${field}'`);
   }
 }
