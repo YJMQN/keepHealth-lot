@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const harmony = path.join(root, 'harmonyos');
+const etsRoot = path.join(harmony, 'entry/src/main/ets');
 let errors = 0;
 
 function fail(msg) {
@@ -30,8 +31,15 @@ function walk(dir, ext, out = []) {
   return out;
 }
 
+function stripComments(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+}
+
 // 1. 校验所有 JSON5 配置可被解析
-for (const file of walk(harmony, '.json5')) {
+const json5Files = walk(harmony, '.json5');
+for (const file of json5Files) {
   try {
     JSON.parse(stripJson5(fs.readFileSync(file, 'utf8')));
   } catch (e) {
@@ -39,19 +47,21 @@ for (const file of walk(harmony, '.json5')) {
   }
 }
 
-// 2. 校验 ArkTS 源文件：括号配平、禁止 any、相对导入可解析、页面路由一致
-const etsFiles = walk(path.join(harmony, 'entry/src/main/ets'), '.ets');
+// 2. 校验 ArkTS 源文件：括号配平、显式类型、禁止 any/var、相对导入、路由一致
+const etsFiles = walk(etsRoot, '.ets');
 const declaredPages = new Set();
+const routerTargets = new Set();
 for (const file of etsFiles) {
-  const code = fs.readFileSync(file, 'utf8');
+  const raw = fs.readFileSync(file, 'utf8');
+  const code = stripComments(raw);
   const rel = path.relative(root, file);
   const stack = [];
   const pairs = { '}': '{', ')': '(', ']': '[' };
   let inString = false;
   let quote = '';
   let escaped = false;
-  for (let i = 0; i < code.length; i++) {
-    const ch = code[i];
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
     if (inString) {
       if (escaped) { escaped = false; continue; }
       if (ch === '\\') { escaped = true; continue; }
@@ -59,8 +69,8 @@ for (const file of etsFiles) {
       continue;
     }
     if (ch === '"' || ch === "'" || ch === '`') { inString = true; quote = ch; continue; }
-    if (ch === '/' && code[i + 1] === '/') { while (i < code.length && code[i] !== '\n') i++; continue; }
-    if (ch === '/' && code[i + 1] === '*') { i += 2; while (i < code.length && !(code[i] === '*' && code[i + 1] === '/')) i++; i++; continue; }
+    if (ch === '/' && raw[i + 1] === '/') { while (i < raw.length && raw[i] !== '\n') i++; continue; }
+    if (ch === '/' && raw[i + 1] === '*') { i += 2; while (i < raw.length && !(raw[i] === '*' && raw[i + 1] === '/')) i++; i++; continue; }
     if (ch === '{' || ch === '(' || ch === '[') stack.push(ch);
     else if (pairs[ch]) {
       if (stack.pop() !== pairs[ch]) fail(`${rel}: unbalanced ${ch} at offset ${i}`);
@@ -68,13 +78,20 @@ for (const file of etsFiles) {
   }
   if (stack.length > 0) fail(`${rel}: ${stack.length} unclosed brackets`);
 
-  if (/\bany\b/.test(code.replace(/\/\/.*$/gm, ''))) fail(`${rel}: forbidden 'any' type`);
+  if (/\bany\b/.test(code)) fail(`${rel}: forbidden 'any' type`);
+  if (/\bvar\s+/.test(code)) fail(`${rel}: forbidden 'var' declaration (use const/let)`);
+  for (const m of code.matchAll(/^\s*(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=/gm)) {
+    fail(`${rel}: implicit type on '${m[1]}' (ArkTS requires explicit type annotation)`);
+  }
 
   const importRe = /from\s+['"](\.[^'"]+)['"]/g;
   for (const m of code.matchAll(importRe)) {
     const target = path.resolve(path.dirname(file), m[1] + '.ets');
     if (!fs.existsSync(target)) fail(`${rel}: relative import not found: ${m[1]}`);
   }
+
+  const routeRe = /router\.pushUrl\(\{\s*url:\s*['"]([^'"]+)['"]/g;
+  for (const m of code.matchAll(routeRe)) routerTargets.add(m[1]);
 
   if (code.includes('@Entry')) declaredPages.add('pages/' + path.basename(file, '.ets'));
 }
@@ -85,14 +102,20 @@ for (const p of declaredPages) {
   if (!mainPages.has(p)) fail(`main_pages.json missing @Entry page: ${p}`);
 }
 for (const p of mainPages) {
-  if (!fs.existsSync(path.join(harmony, 'entry/src/main/ets', p + '.ets'))) {
+  if (!fs.existsSync(path.join(etsRoot, p + '.ets'))) {
     fail(`main_pages.json declares missing file: ${p}.ets`);
   }
 }
+for (const p of routerTargets) {
+  if (!fs.existsSync(path.join(etsRoot, p + '.ets'))) {
+    fail(`router.pushUrl targets missing page: ${p}`);
+  }
+}
 
-// 3. 校验协议意图与 keepHealth-server 对齐
+// 3. 三仓意图集合一致性（Go server / Dart iot-dart / ArkTS）
 const serverModel = path.join(root, '../keepHealth-server/internal/model/model.go');
-const constants = path.join(harmony, 'entry/src/main/ets/common/Constants.ets');
+const dartModel = path.join(root, 'iot-dart/lib/models/iot.dart');
+const constants = path.join(etsRoot, 'common/Constants.ets');
 if (fs.existsSync(serverModel) && fs.existsSync(constants)) {
   const go = fs.readFileSync(serverModel, 'utf8');
   const ets = fs.readFileSync(constants, 'utf8');
@@ -100,9 +123,34 @@ if (fs.existsSync(serverModel) && fs.existsSync(constants)) {
   for (const key of goIntents) {
     if (!ets.includes(`'${key}'`)) fail(`intent '${key}' present in keepHealth-server but missing in ArkTS Constants`);
   }
+  if (fs.existsSync(dartModel)) {
+    const dart = fs.readFileSync(dartModel, 'utf8');
+    for (const key of goIntents) {
+      if (!dart.includes(`'${key}'`)) fail(`intent '${key}' present in keepHealth-server but missing in iot-dart`);
+    }
+  }
 }
 
-console.log(`[check_arkts] checked ${etsFiles.length} ArkTS files and ${walk(harmony, '.json5').length} JSON5 configs`);
+// 4. 协议字段、认证头与关键服务存在性校验
+const protocol = fs.readFileSync(path.join(etsRoot, 'model/Protocol.ets'), 'utf8');
+const client = fs.readFileSync(path.join(etsRoot, 'service/IotClientService.ets'), 'utf8');
+for (const field of ['idempotencyKey', 'severity']) {
+  if (!protocol.includes(field)) fail(`Protocol.ets missing '${field}'`);
+  if (!fs.existsSync(serverModel) || !fs.readFileSync(serverModel, 'utf8').includes(field)) {
+    fail(`keepHealth-server model missing '${field}'`);
+  }
+}
+for (const header of ['X-API-Token', 'X-Device-Token', 'Idempotency-Key']) {
+  if (!client.includes(header)) fail(`IotClientService missing '${header}' header`);
+}
+for (const svc of ['OfflineQueue', 'HealthCollectorService', 'FallDetectorService',
+  'VoiceInputService', 'TtsService', 'IotCommandParser', 'IotController']) {
+  if (!fs.existsSync(path.join(etsRoot, 'service', svc + '.ets'))) {
+    fail(`missing required service: ${svc}.ets`);
+  }
+}
+
+console.log(`[check_arkts] checked ${etsFiles.length} ArkTS files and ${json5Files.length} JSON5 configs`);
 if (errors > 0) {
   console.error(`[check_arkts] ${errors} error(s)`);
   process.exit(1);

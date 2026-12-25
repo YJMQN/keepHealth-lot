@@ -3,13 +3,14 @@ import common from '@ohos.app.ability.common';
 import { BusinessError } from '@ohos.base';
 import { Constants } from '../common/Constants';
 import { Logger } from '../common/Logger';
-import { Preferences } from '../common/Preferences';
+import { DeviceSettings, Preferences } from '../common/Preferences';
 import { IotIntent, IotIntentLabel } from '../model/IotIntent';
 import { CommandPayload, Envelope, HealthSample, IotEvent, MessagePayload, TelemetryPayload } from '../model/Protocol';
 import { FallDetectorService } from './FallDetectorService';
 import { HealthCollectorService } from './HealthCollectorService';
 import { IotClientService } from './IotClientService';
 import { IotCommandParser } from './IotCommandParser';
+import { OfflineQueue } from './OfflineQueue';
 import { TtsService } from './TtsService';
 import { VoiceInputService, VoiceResultCallback, VoiceStateCallback } from './VoiceInputService';
 
@@ -26,17 +27,23 @@ export class IotController {
   lastInputText: string = '';
   sosActive: boolean = false;
   sosCountdown: number = 0;
+  fallPending: boolean = false;
+  fallCountdown: number = 0;
   listening: boolean = false;
+  voiceAvailable: boolean = true;
   voiceStatus: string = '';
   remoteConnected: boolean = false;
   fallEnabled: boolean = true;
   voiceReplies: boolean = true;
   dnd: boolean = false;
   heartRate: number = 0;
+  lowPower: boolean = false;
+  batteryLevel: number = 0;
   events: IotEvent[] = [];
   samples: HealthSample[] = [];
 
   private sosTimer: number = -1;
+  private fallTimer: number = -1;
   private initialized: boolean = false;
 
   static getInstance(): IotController {
@@ -52,10 +59,12 @@ export class IotController {
     }
     this.initialized = true;
     await Preferences.init(context);
-    const settings = Preferences.get();
+    await OfflineQueue.getInstance().init(context);
+    const settings: DeviceSettings = Preferences.get();
     this.fallEnabled = settings.fallEnabled;
     this.voiceReplies = settings.voiceReplies;
     this.dnd = settings.dnd;
+    this.voiceAvailable = VoiceInputService.getInstance().isAvailable();
 
     const client: IotClientService = IotClientService.getInstance();
     client.onStatus((online: boolean) => {
@@ -72,9 +81,27 @@ export class IotController {
       });
     }
     HealthCollectorService.getInstance().start();
+    this.syncCollectorState();
+  }
+
+  onAbilityBackground(): void {
+    this.setLowPower(true);
+  }
+
+  onAbilityForeground(): void {
+    this.setLowPower(false);
+    this.syncCollectorState();
+    this.reconnect().catch((err: Error) => Logger.warn('reconnect failed', err.message));
+  }
+
+  private syncCollectorState(): void {
+    const collector: HealthCollectorService = HealthCollectorService.getInstance();
+    this.heartRate = collector.latestHeartRate();
+    this.batteryLevel = collector.currentBattery();
   }
 
   onAbilityDestroy(): void {
+    this.clearFallTimer();
     if (this.sosTimer !== -1) {
       clearInterval(this.sosTimer);
       this.sosTimer = -1;
@@ -171,6 +198,11 @@ export class IotController {
         reply = '已为您取消本次紧急呼救，并已通知家人您现在平安无事。';
         break;
       case IotIntent.CHECK_IN:
+        if (this.fallPending) {
+          this.cancelSos();
+          reply = '已收到您的平安确认，本次跌倒预警已取消，并已通知家人您平安无事。';
+          break;
+        }
         this.vibrate(120);
         this.report('checkin', '', 0, 0, '', label, source);
         reply = '已为您报平安！家人们马上就能收到您平安的消息。';
@@ -231,20 +263,51 @@ export class IotController {
     TtsService.getInstance().speak(reply, urgent);
   }
 
+  private clearFallTimer(): void {
+    if (this.fallTimer !== -1) {
+      clearInterval(this.fallTimer);
+      this.fallTimer = -1;
+    }
+    this.fallPending = false;
+    this.fallCountdown = 0;
+  }
+
   cancelSos(): void {
+    const wasFallPending: boolean = this.fallPending;
+    this.clearFallTimer();
     this.sosActive = false;
     this.sosCountdown = 0;
     if (this.sosTimer !== -1) {
       clearInterval(this.sosTimer);
       this.sosTimer = -1;
     }
-    this.report('command_result', '', 0, 0, '', '取消呼救：长辈确认平安', Constants.SOURCE_BUTTON);
+    this.report('command_result', '', 0, 0, '',
+      wasFallPending ? '跌倒误触取消：长辈确认平安' : '取消呼救：长辈确认平安',
+      Constants.SOURCE_BUTTON);
+    IotClientService.getInstance().sendCommand(Constants.INTENT_CANCEL_SOS, '长辈确认平安')
+      .catch((err: Error) => Logger.warn('cancelSos command failed', err.message));
   }
 
+  /** 跌倒三阶段算法命中后先进入 20 秒二次确认，超时无取消则自动升级 SOS。 */
   private onDetectedFall(reason: string): void {
-    this.vibrate(800);
-    this.report('fall', '', 0, 0, '', reason, 'sensor');
-    this.executeIntent(IotIntent.SOS, reason, 'sensor');
+    if (this.fallPending) {
+      return;
+    }
+    this.vibrate(600);
+    this.fallPending = true;
+    this.fallCountdown = 20;
+    const warning: string = '检测到疑似跌倒，20 秒内说“我没事”或点击误触取消，否则自动呼救。';
+    this.lastReply = warning;
+    TtsService.getInstance().speak(warning, true);
+    this.fallTimer = setInterval(() => {
+      this.fallCountdown = this.fallCountdown - 1;
+      if (this.fallCountdown <= 0) {
+        this.clearFallTimer();
+        this.vibrate(800);
+        this.report('fall', '', 0, 0, '', reason, 'sensor');
+        this.executeIntent(IotIntent.SOS, reason, 'sensor');
+      }
+    }, 1000);
   }
 
   simulateFall(): void {
@@ -308,6 +371,31 @@ export class IotController {
     Preferences.update({ voiceReplies: enabled }).catch(() => {});
   }
 
+  setLowPower(enabled: boolean): void {
+    this.lowPower = enabled;
+    HealthCollectorService.getInstance().setLowPower(enabled);
+  }
+
+  get bufferedSamples(): number {
+    return HealthCollectorService.getInstance().bufferedCount();
+  }
+
+  get abnormalCount(): number {
+    return HealthCollectorService.getInstance().abnormalAlerts();
+  }
+
+  setLargeText(enabled: boolean): void {
+    Preferences.update({ largeText: enabled }).catch(() => {});
+  }
+
+  setHighContrast(enabled: boolean): void {
+    Preferences.update({ highContrast: enabled }).catch(() => {});
+  }
+
+  accessibility(): DeviceSettings {
+    return Preferences.get();
+  }
+
   setDnd(enabled: boolean): void {
     this.dnd = enabled;
     Preferences.update({ dnd: enabled }).catch(() => {});
@@ -323,6 +411,10 @@ export class IotController {
     } else {
       FallDetectorService.getInstance().stop();
     }
+  }
+
+  get pendingUploads(): number {
+    return IotClientService.getInstance().pendingCount();
   }
 
   async reconnect(): Promise<void> {

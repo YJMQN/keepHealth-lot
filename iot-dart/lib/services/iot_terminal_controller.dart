@@ -21,10 +21,18 @@ class IotTerminalController extends ChangeNotifier {
     this.onFallToggle,
     this.onCallPhone,
   }) : _client = client {
-    _client?.incoming.listen(_onRemoteMessage, onError: (_) {});
+    _incomingSub = _client?.incoming.listen(_onRemoteMessage, onError: (_) {});
+    _statusSub = _client?.status.listen((bool online) {
+      if (_disposed) return;
+      remoteConnected = online;
+      notifyListeners();
+    }, onError: (_) {});
   }
 
   final IotRemoteClient? _client;
+  bool _disposed = false;
+  StreamSubscription<dynamic>? _incomingSub;
+  StreamSubscription<bool>? _statusSub;
   VoidCallback? onSos;
   VoidCallback? onCancelSos;
   final VoidCallback? onCheckIn;
@@ -84,6 +92,7 @@ class IotTerminalController extends ChangeNotifier {
         urgent = true;
         sosActive = false;
         onCancelSos?.call();
+        unawaited(_client?.sendCommand('cancelSos', '长辈确认平安'));
         reply = '已为您取消本次紧急呼救，并已通知家人您现在平安无事。';
         telemetry = <String, dynamic>{'kind': 'command_result', 'note': '取消呼救', 'source': source};
         break;
@@ -143,6 +152,9 @@ class IotTerminalController extends ChangeNotifier {
       case IotIntent.tts:
         reply = label;
         break;
+      case IotIntent.sync:
+        reply = '已同步远端家庭终端状态，所有设备数据均为最新。';
+        break;
       case IotIntent.unknown:
         reply = '抱歉，我没有完全听懂。您可以直接说“量血压”“今天吃什么药”“报平安”“给女儿打电话”或者“救命”，也可以点击大按钮。';
         break;
@@ -185,7 +197,7 @@ class IotTerminalController extends ChangeNotifier {
   }
 
   void _onRemoteMessage(Object? raw) {
-    if (raw is! Map<String, dynamic>) return;
+    if (_disposed || raw is! Map<String, dynamic>) return;
     final String type = raw['type'] as String? ?? '';
     if (type == 'command') {
       final Map<String, dynamic> cmd = Map<String, dynamic>.from(
@@ -233,6 +245,9 @@ class IotTerminalController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _incomingSub?.cancel();
+    _statusSub?.cancel();
     unawaited(_client?.dispose());
     super.dispose();
   }

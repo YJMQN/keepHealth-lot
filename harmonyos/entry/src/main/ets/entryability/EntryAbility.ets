@@ -23,8 +23,11 @@ export default class EntryAbility extends UIAbility {
   }
 
   onForeground(): void {
-    IotController.getInstance().reconnect()
-      .catch((err: Error) => Logger.warn('reconnect failed', err.message));
+    IotController.getInstance().onAbilityForeground();
+  }
+
+  onBackground(): void {
+    IotController.getInstance().onAbilityBackground();
   }
 
   onDestroy(): void {

@@ -15,6 +15,7 @@ enum IotIntent {
   fallOff,
   aiQuestion,
   tts,
+  sync,
   unknown,
 }
 
@@ -51,6 +52,8 @@ extension IotIntentX on IotIntent {
         return 'aiQuestion';
       case IotIntent.tts:
         return 'tts';
+      case IotIntent.sync:
+        return 'sync';
       case IotIntent.unknown:
         return 'unknown';
     }
@@ -88,6 +91,8 @@ extension IotIntentX on IotIntent {
         return 'AI 健康问答';
       case IotIntent.tts:
         return '语音留言播报';
+      case IotIntent.sync:
+        return '远端状态同步';
       case IotIntent.unknown:
         return '待确认指令';
     }

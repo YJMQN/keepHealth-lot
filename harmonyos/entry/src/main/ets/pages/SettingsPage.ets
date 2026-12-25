@@ -1,3 +1,4 @@
+import { Accessibility } from '../common/Accessibility';
 import { Constants } from '../common/Constants';
 import { Preferences } from '../common/Preferences';
 import { FallDetectorService } from '../service/FallDetectorService';
@@ -12,6 +13,8 @@ struct SettingsPage {
   @StorageLink('iotController') ctrl: IotController = IotController.getInstance();
   @State serverUrl: string = Preferences.get().serverUrl;
   @State sensitivity: string = Preferences.get().fallSensitivity;
+  @State largeText: boolean = Preferences.get().largeText;
+  @State highContrast: boolean = Preferences.get().highContrast;
 
   build() {
     Column() {
@@ -44,6 +47,50 @@ struct SettingsPage {
             Toggle({ type: ToggleType.Switch, isOn: this.ctrl.dnd })
               .onChange((isOn: boolean) => {
                 this.ctrl.setDnd(isOn);
+              })
+          }
+          .width('100%')
+          .padding(12)
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+
+          Row() {
+            Text('适老化大字体')
+              .fontSize(Accessibility.bodySize(this.ctrl.accessibility()))
+              .fontColor($r('app.color.text_primary'))
+            Toggle({ type: ToggleType.Switch, isOn: this.largeText })
+              .onChange((isOn: boolean) => {
+                this.largeText = isOn;
+                this.ctrl.setLargeText(isOn);
+              })
+          }
+          .width('100%')
+          .padding(12)
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+
+          Row() {
+            Text('高对比度模式')
+              .fontSize(Accessibility.bodySize(this.ctrl.accessibility()))
+              .fontColor($r('app.color.text_primary'))
+            Toggle({ type: ToggleType.Switch, isOn: this.highContrast })
+              .onChange((isOn: boolean) => {
+                this.highContrast = isOn;
+                this.ctrl.setHighContrast(isOn);
+              })
+          }
+          .width('100%')
+          .padding(12)
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius(12)
+
+          Row() {
+            Text('低功耗模式（息屏自动开启）')
+              .fontSize(Accessibility.bodySize(this.ctrl.accessibility()))
+              .fontColor($r('app.color.text_primary'))
+            Toggle({ type: ToggleType.Switch, isOn: this.ctrl.lowPower })
+              .onChange((isOn: boolean) => {
+                this.ctrl.setLowPower(isOn);
               })
           }
           .width('100%')
@@ -94,7 +141,18 @@ struct SettingsPage {
               Preferences.update({ serverUrl: this.serverUrl }).catch(() => {});
             })
 
+          Text('电量 ' + this.ctrl.batteryLevel.toString() + '% · 心率缓存 ' +
+            this.ctrl.bufferedSamples.toString() + ' 条 · 离线待补发：' + this.ctrl.pendingUploads.toString() + ' 条 · 远端：' +
+            (this.ctrl.remoteConnected ? '在线' : '离线可用'))
+            .fontSize(Accessibility.captionSize(this.ctrl.accessibility()))
+            .fontColor($r('app.color.text_secondary'))
+            .width('100%')
+            .padding(12)
+            .backgroundColor($r('app.color.surface'))
+            .borderRadius(12)
+
           Button('连接远端服务', { type: ButtonType.Capsule })
+            .height(Accessibility.buttonHeight(this.ctrl.accessibility()))
             .width('100%')
             .fontSize(14)
             .onClick(() => this.ctrl.reconnect())

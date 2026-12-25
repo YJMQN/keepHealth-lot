@@ -1,3 +1,4 @@
+import { Accessibility } from '../common/Accessibility';
 import { Constants } from '../common/Constants';
 import { IotCommandParser } from '../service/IotCommandParser';
 import { IotController } from '../service/IotController';
@@ -20,10 +21,20 @@ struct VoicePage {
         .fontColor(Color.White)
         .margin({ top: 10, bottom: 12 })
 
+      if (!this.ctrl.voiceAvailable) {
+        Text('当前设备不支持端侧语音识别，请直接使用下方快捷短语一键执行。')
+          .fontSize(Accessibility.captionSize(this.ctrl.accessibility()))
+          .fontColor(Color.White)
+          .backgroundColor($r('app.color.danger'))
+          .padding(8)
+          .borderRadius(10)
+          .margin({ bottom: 10 })
+      }
+
       Button(this.ctrl.listening ? '点击停止聆听' : '按住说话 / 点击唤醒')
         .width('100%')
-        .height(56)
-        .fontSize(16)
+        .height(Accessibility.buttonHeight(this.ctrl.accessibility()))
+        .fontSize(Accessibility.bodySize(this.ctrl.accessibility()) + 2)
         .backgroundColor(this.ctrl.listening ? $r('app.color.danger') : $r('app.color.primary'))
         .onClick(() => this.ctrl.toggleVoice())
 
@@ -46,14 +57,15 @@ struct VoicePage {
           ForEach(this.phrases, (phrase: string) => {
             Button(phrase, { type: ButtonType.Capsule })
               .width('100%')
-              .fontSize(13)
+              .fontSize(Accessibility.captionSize(this.ctrl.accessibility()) + 1)
+              .height(Accessibility.MIN_TOUCH_HEIGHT)
               .backgroundColor('#FFFFFFFF')
               .fontColor($r('app.color.primary_dark'))
               .onClick(() => this.ctrl.executeText(phrase, Constants.SOURCE_VOICE))
           }, (phrase: string) => phrase)
 
           Text('最近触达')
-            .fontSize(13)
+            .fontSize(Accessibility.captionSize(this.ctrl.accessibility()) + 1)
             .fontColor(Color.White)
             .opacity(0.85)
             .margin({ top: 10 })
@@ -62,7 +74,7 @@ struct VoicePage {
             Row() {
               Column() {
                 Text(item.label)
-                  .fontSize(13)
+                  .fontSize(Accessibility.captionSize(this.ctrl.accessibility()) + 1)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.text_primary'))
                 Text(item.inputText)

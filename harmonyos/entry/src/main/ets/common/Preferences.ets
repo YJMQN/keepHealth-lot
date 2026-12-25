@@ -14,6 +14,8 @@ export interface DeviceSettings {
   fallEnabled: boolean;
   fallSensitivity: string;
   emergencyPhone: string;
+  largeText: boolean;
+  highContrast: boolean;
 }
 
 export interface DeviceSettingsPatch {
@@ -27,6 +29,8 @@ export interface DeviceSettingsPatch {
   fallEnabled?: boolean;
   fallSensitivity?: string;
   emergencyPhone?: string;
+  largeText?: boolean;
+  highContrast?: boolean;
 }
 
 /**
@@ -45,7 +49,9 @@ export class Preferences {
     dnd: false,
     fallEnabled: true,
     fallSensitivity: Constants.SENSITIVITY_MEDIUM,
-    emergencyPhone: '13800002210'
+    emergencyPhone: '13800002210',
+    largeText: false,
+    highContrast: false
   };
 
   static async init(context: common.UIAbilityContext): Promise<void> {
@@ -64,6 +70,8 @@ export class Preferences {
       if (typeof obj['fallEnabled'] === 'boolean') { this.cache.fallEnabled = obj['fallEnabled'] as boolean; }
       if (typeof obj['fallSensitivity'] === 'string') { this.cache.fallSensitivity = obj['fallSensitivity'] as string; }
       if (typeof obj['emergencyPhone'] === 'string') { this.cache.emergencyPhone = obj['emergencyPhone'] as string; }
+      if (typeof obj['largeText'] === 'boolean') { this.cache.largeText = obj['largeText'] as boolean; }
+      if (typeof obj['highContrast'] === 'boolean') { this.cache.highContrast = obj['highContrast'] as boolean; }
     } catch (err) {
       Logger.error('Preferences init failed', JSON.stringify(err));
     }

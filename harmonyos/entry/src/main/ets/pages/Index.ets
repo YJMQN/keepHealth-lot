@@ -1,4 +1,5 @@
 import router from '@ohos.router';
+import { Accessibility } from '../common/Accessibility';
 import { Constants } from '../common/Constants';
 import { IotController } from '../service/IotController';
 import { IotIntent } from '../model/IotIntent';
@@ -43,7 +44,7 @@ struct Index {
         .fontSize(size > 100 ? 30 : 24)
         .fontColor(Color.White)
       Text(title)
-        .fontSize(size > 100 ? 17 : 14)
+        .fontSize(Accessibility.scale(this.ctrl.accessibility(), size > 100 ? 17 : 14))
         .fontWeight(FontWeight.Bold)
         .fontColor(Color.White)
         .margin({ top: 6 })
@@ -79,17 +80,40 @@ struct Index {
             }
             .margin({ top: 14 })
 
-            if (this.ctrl.sosActive) {
+            if (this.ctrl.fallPending) {
+              Column() {
+                Text('检测到疑似跌倒 · ' + this.ctrl.fallCountdown + 's 后自动呼救')
+                  .fontSize(Accessibility.bodySize(this.ctrl.accessibility()))
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.danger'))
+                Button('误触取消（我没事）', { type: ButtonType.Capsule })
+                  .width('100%')
+                  .height(Accessibility.MIN_TOUCH_HEIGHT)
+                  .fontSize(Accessibility.captionSize(this.ctrl.accessibility()) + 1)
+                  .backgroundColor($r('app.color.success'))
+                  .margin({ top: 8 })
+                  .onClick(() => {
+                    this.ctrl.executeIntent(IotIntent.CANCEL_SOS, '', Constants.SOURCE_BUTTON);
+                  })
+              }
+              .width('100%')
+              .padding(10)
+              .backgroundColor('#FFFFF1F1')
+              .borderRadius(14)
+              .margin({ top: 12 })
+            } else if (this.ctrl.sosActive) {
               Column() {
                 Text('呼救已发出 · 已通知家人')
                   .fontSize(14)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.danger'))
                 if (this.ctrl.sosCountdown > 0) {
-                  Text('误触取消（' + this.ctrl.sosCountdown + 's）')
-                    .fontSize(13)
-                    .fontColor($r('app.color.danger'))
-                    .margin({ top: 4 })
+                  Button('误触取消（' + this.ctrl.sosCountdown + 's）', { type: ButtonType.Capsule })
+                    .width('100%')
+                    .height(Accessibility.MIN_TOUCH_HEIGHT)
+                    .fontSize(Accessibility.captionSize(this.ctrl.accessibility()) + 1)
+                    .backgroundColor($r('app.color.success'))
+                    .margin({ top: 6 })
                     .onClick(() => {
                       this.ctrl.executeIntent(IotIntent.CANCEL_SOS, '', Constants.SOURCE_BUTTON);
                     })
@@ -102,13 +126,13 @@ struct Index {
               .margin({ top: 12 })
             } else {
               Text(this.ctrl.lastReply)
-                .fontSize(13)
-                .fontColor($r('app.color.text_primary'))
+                .fontSize(Accessibility.bodySize(this.ctrl.accessibility()) - 1)
+                .fontColor(this.ctrl.accessibility().highContrast ? Color.White : $r('app.color.text_primary'))
                 .maxLines(3)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .width('100%')
                 .padding(12)
-                .backgroundColor($r('app.color.surface'))
+                .backgroundColor(this.ctrl.accessibility().highContrast ? '#FF000000' : $r('app.color.surface'))
                 .borderRadius(14)
                 .margin({ top: 12 })
             }

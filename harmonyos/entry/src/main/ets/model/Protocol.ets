@@ -25,6 +25,7 @@ export interface TelemetryPayload {
   note?: string;
   source?: string;
   time?: string;
+  idempotencyKey?: string;
 }
 
 export interface MessagePayload {
@@ -44,8 +45,10 @@ export interface AlertPayload {
   deviceId: string;
   type: string;
   status: string;
+  severity: string;      // low | medium | high | critical
   message: string;
   createdAt: string;
+  resolvedBy?: string;
 }
 
 export interface Envelope {

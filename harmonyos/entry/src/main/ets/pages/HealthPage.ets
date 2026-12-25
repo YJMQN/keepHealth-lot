@@ -66,6 +66,23 @@ struct HealthPage {
       .width('100%')
       .margin({ top: 12 })
 
+      Row({ space: 10 }) {
+        Text('电量 ' + this.ctrl.batteryLevel.toString() + '%')
+          .fontSize(12)
+          .fontColor(Color.White)
+          .opacity(0.9)
+        Text('心率缓存 ' + this.ctrl.bufferedSamples.toString() + ' 条')
+          .fontSize(12)
+          .fontColor(Color.White)
+          .opacity(0.9)
+        if (this.ctrl.abnormalCount > 0) {
+          Text('异常提醒 ' + this.ctrl.abnormalCount.toString() + ' 次')
+            .fontSize(12)
+            .fontColor($r('app.color.danger'))
+        }
+      }
+      .margin({ top: 8 })
+
       Text('最近测量')
         .fontSize(13)
         .fontColor(Color.White)

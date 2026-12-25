@@ -25,6 +25,16 @@ export class VoiceInputService {
     return this.listening;
   }
 
+  /** 检测系统端侧语音识别能力，不可用则 UI 直接展示快捷短语降级入口。 */
+  isAvailable(): boolean {
+    try {
+      return canIUse('SystemCapability.AI.SpeechRecognizer');
+    } catch (err) {
+      Logger.warn('speech capability probe failed', JSON.stringify(err));
+      return false;
+    }
+  }
+
   start(onResult: VoiceResultCallback, onState: VoiceStateCallback): void {
     try {
       if (this.engine === undefined) {
