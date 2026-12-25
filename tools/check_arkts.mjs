@@ -150,6 +150,44 @@ for (const svc of ['OfflineQueue', 'HealthCollectorService', 'FallDetectorServic
   }
 }
 
+// 5. 适老化与无障碍静态校验（大字体 / 高对比度 / 最小触控高度）
+const accessibilityPath = path.join(etsRoot, 'common/Accessibility.ets');
+const preferencesPath = path.join(etsRoot, 'common/Preferences.ets');
+if (!fs.existsSync(accessibilityPath)) {
+  fail('missing common/Accessibility.ets');
+} else {
+  const acc = fs.readFileSync(accessibilityPath, 'utf8');
+  const minHeight = /MIN_TOUCH_HEIGHT\s*:\s*number\s*=\s*(\d+)/.exec(acc);
+  if (!minHeight || Number(minHeight[1]) < 48) {
+    fail('Accessibility.MIN_TOUCH_HEIGHT must be >= 48vp');
+  }
+  for (const key of ['largeText', 'highContrast']) {
+    if (!acc.includes(key)) fail(`Accessibility.ets missing '${key}' support`);
+  }
+}
+if (!fs.existsSync(preferencesPath)) {
+  fail('missing common/Preferences.ets');
+} else {
+  const prefs = fs.readFileSync(preferencesPath, 'utf8');
+  for (const key of ['largeText', 'highContrast']) {
+    if (!prefs.includes(key)) fail(`Preferences.ets missing '${key}' setting`);
+  }
+}
+for (const file of etsFiles) {
+  const raw = fs.readFileSync(file, 'utf8');
+  if (!raw.includes('@Entry')) continue;
+  if (!raw.includes("import { Accessibility }")) {
+    fail(`${path.relative(root, file)}: @Entry page must use Accessibility for elderly-friendly UI`);
+  }
+}
+const settingsPage = path.join(etsRoot, 'pages/SettingsPage.ets');
+if (fs.existsSync(settingsPage)) {
+  const settings = fs.readFileSync(settingsPage, 'utf8');
+  for (const key of ['largeText', 'highContrast']) {
+    if (!settings.includes(key)) fail(`SettingsPage.ets missing '${key}' toggle`);
+  }
+}
+
 console.log(`[check_arkts] checked ${etsFiles.length} ArkTS files and ${json5Files.length} JSON5 configs`);
 if (errors > 0) {
   console.error(`[check_arkts] ${errors} error(s)`);
